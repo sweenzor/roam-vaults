@@ -33,22 +33,24 @@ that only touch `.md` or image files are published without resetting the "code u
 | `source_url` | yes | https://github.com/sweenzor/roam-vaults |
 | `source_repo` | yes | https://github.com/sweenzor/roam-vaults.git |
 | `source_commit` | yes | The exact commit that is reviewed and published |
-| `source_subdir` | no | `extension` (see below) |
+| `source_subdir` | no | Not set since the extension moved to the repository root (see below) |
 | `stripe_account` | no | Only if you want revenue-share payouts from Roam |
 
 `source_subdir` isn't in the README, but the Depot build script supports it: it runs `build.sh` inside that
 folder, then copies `extension.js`, `extension.css`, `README.md` and `CHANGELOG.md` from it to the root.
-That lets the extension stay in `extension/` next to the docs.
+Releases up to 0.3.0 used `"source_subdir": "extension"`. In December 2026 the extension moved to the
+repository root, so the listing for the next release drops `source_subdir`; releases already on the Depot
+build from their own `source_commit` and are not affected.
 
 ## Files the Depot reads
 
 | File | Status |
 |---|---|
-| `extension/README.md` (required) | Rewritten for users. Roam shows it as the extension's page in the marketplace |
-| `extension/extension.js` (required) | Written by `extension/build.sh` from `dist/extension.js` |
-| `extension/CHANGELOG.md` (optional) | Added, 0.1.0 entry |
-| `extension/extension.css` (optional) | Not used. Styles are injected by `extension.js` and removed on unload |
-| `extension/build.sh` | Added. Runs `npm ci` and `npm run build` on Ubuntu 24.04; npm is available there. The job has a 5-minute limit, and the build takes seconds |
+| `README.md` (required) | Rewritten for users. Roam shows it as the extension's page in the marketplace |
+| `extension.js` (required) | Written by `build.sh`, and committed so a developer extension loads by URL |
+| `CHANGELOG.md` (optional) | Added, 0.1.0 entry |
+| `extension.css` (optional) | Not used. Styles are injected by `extension.js` and removed on unload |
+| `build.sh` | Added. Runs `npm ci` and `npm run build` on Ubuntu 24.04; npm is available there. The job has a 5-minute limit, and the build takes seconds |
 
 Images in the README must be absolute URLs because Roam renders it outside GitHub. They currently load
 from `raw.githubusercontent.com/sweenzor/roam-vaults/main/docs/images/…`. Before submitting, re-pin them to
@@ -81,7 +83,7 @@ downloaded by anyone who has it.
 ## Before you submit (checklist)
 
 This was the checklist for the first release, 0.1.0. Later releases follow **Releasing** in
-[`extension/DEVELOPING.md`](../extension/DEVELOPING.md): the README's pictures are retaken in real Roam by the
+[`DEVELOPING.md`](../DEVELOPING.md): the README's pictures are retaken in real Roam by the
 Screenshots workflow, which also pins the image links.
 
 - [ ] Merge Phase 1 (PR #2) and this docs PR.

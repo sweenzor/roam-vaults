@@ -1,12 +1,12 @@
 # Profiles the extension in Roam's real desktop app (Linux build, under Xvfb) with generated vaults:
 # first-scan time, memory (peak and settled), page render and lookup latency, Rescan, and a later start
-# from the cache. See extension/test/real-roam/profile.mjs. It runs on demand: Actions > Profile > Run
+# from the cache. See test/real-roam/profile.mjs. It runs on demand: Actions > Profile > Run
 # workflow, with the vault sizes and the branches, tags or commits to compare (the first is the one
 # the others are compared with). All builds of a size run in the same Roam on the same runner, so the
 # numbers to read are the differences between columns.
 #
 # It also runs on every pull request that changes the extension, at 10,000 notes, base against the PR,
-# and fails when the PR is clearly slower or heavier than its base (extension/test/real-roam/gate.mjs
+# and fails when the PR is clearly slower or heavier than its base (test/real-roam/gate.mjs
 # has the limits). A PR that looks worse is measured a second time before the run fails.
 #
 # Each size runs as its own job on its own runner. Results are in each job's summary and in the
@@ -25,7 +25,14 @@ on:
         default: 'main'
   pull_request:
     paths:
-      - 'extension/**'
+      - 'src/**'
+      - 'test/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'build.mjs'
+      - 'build.sh'
+      - 'tsconfig.json'
+      - 'extension.js'
       - '.github/workflows/profile.yml'
 
 permissions:
@@ -100,7 +107,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Make room on disk
         if: matrix.size >= 300000
@@ -121,10 +128,12 @@ jobs:
               || { echo "::error::No branch, tag or commit named $ref"; exit 1; }
             dir="$RUNNER_TEMP/builds/$i"
             git worktree add -q --detach "$dir" "$sha"
-            (cd "$dir/extension" && npm ci --no-audit --no-fund --silent && npm run build --silent)
-            echo "$sha" > "$dir/extension/.profile-commit"
+            # before the move to the repository root (2026-12) the extension was in extension/, built to extension/dist
+            if [ -f "$dir/extension/package.json" ]; then src="$dir/extension"; out="$dir/extension/dist"; else src="$dir"; out="$dir"; fi
+            (cd "$src" && npm ci --no-audit --no-fund --silent && npm run build --silent)
+            echo "$sha" > "$out/.profile-commit"
             echo "$label: $sha"
-            builds+="${builds:+,}$label=$dir/extension/dist"
+            builds+="${builds:+,}$label=$out"
             i=$((i + 1))
           done
           echo "BUILDS=$builds" >> "$GITHUB_ENV"
@@ -146,7 +155,6 @@ jobs:
           npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright-core@1.63.0
 
       - name: Profile in real Roam
-        working-directory: extension
         env:
           ROAM_EMAIL: ${{ secrets.ROAM_EMAIL }}
           ROAM_PASSWORD: ${{ secrets.ROAM_PASSWORD }}

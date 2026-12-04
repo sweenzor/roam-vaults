@@ -1,5 +1,5 @@
 # Runs the extension in Roam's real desktop app (Linux build, under Xvfb), signed in to a hosted test
-# graph, and checks that it works and stays within memory limits. See extension/test/real-roam/run.mjs.
+# graph, and checks that it works and stays within memory limits. See test/real-roam/run.mjs.
 #
 # Needs two repository secrets (Settings > Secrets and variables > Actions): ROAM_EMAIL and
 # ROAM_PASSWORD, for a Roam account that can open the test graph. Optional repository variable
@@ -10,7 +10,14 @@ name: Real Roam
 on:
   pull_request:
     paths:
-      - 'extension/**'
+      - 'src/**'
+      - 'test/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'build.mjs'
+      - 'build.sh'
+      - 'tsconfig.json'
+      - 'extension.js'
       - '.github/workflows/real-roam.yml'
   workflow_dispatch:
     inputs:
@@ -59,11 +66,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Build the extension
         if: steps.creds.outputs.ok == 'true'
-        working-directory: extension
         run: |
           npm ci --no-audit --no-fund
           npm run build
@@ -88,7 +94,6 @@ jobs:
 
       - name: Run the extension in real Roam
         if: steps.creds.outputs.ok == 'true'
-        working-directory: extension
         env:
           ROAM_EMAIL: ${{ secrets.ROAM_EMAIL }}
           ROAM_PASSWORD: ${{ secrets.ROAM_PASSWORD }}

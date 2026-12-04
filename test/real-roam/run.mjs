@@ -27,7 +27,7 @@ const EMAIL = process.env.ROAM_EMAIL, PASSWORD = process.env.ROAM_PASSWORD;
 delete process.env.ROAM_EMAIL; delete process.env.ROAM_PASSWORD;
 
 const GRAPH = process.env.ROAM_GRAPH || 'vault-spike-hosted';
-const DIST = path.resolve(process.env.DIST || path.join(import.meta.dirname, '../../dist'));
+const DIST = path.resolve(process.env.DIST || path.join(import.meta.dirname, '../..'));
 const OUT = path.resolve(process.env.OUT || 'real-roam-out');
 const NOTES = +(process.env.NOTES || 20000);
 const TEST_PAGE = 'Vaults CI test';

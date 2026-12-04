@@ -1,4 +1,4 @@
-// Headless-Chromium smoke test of dist/extension.js against a fake Roam page and an OPFS vault.
+// Headless-Chromium smoke test of extension.js against a fake Roam page and an OPFS vault.
 // node test/browser-smoke.mjs [screenshot.png]
 import http from 'node:http';
 import fs from 'node:fs';
@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const dist = path.resolve(import.meta.dirname, '../dist');
+const dist = path.resolve(import.meta.dirname, '..');
 const page = `<!doctype html><meta charset=utf-8><title>fake roam</title>
 <style>body{font:14px system-ui;margin:0}.roam-article{max-width:720px;margin:24px auto}.rm-caret{display:inline-block;width:16px;text-align:center;color:#8a9ba8}.rm-caret-open::before{content:'▾'}.rm-caret-closed::before{content:'▸'}.flex-h-box{display:flex}.rm-ref-page-view{margin:4px 0 0 4px}.rm-bullet{display:inline-block;width:13px;height:13px}.rm-bullet__inner{display:block;width:5px;height:5px;border-radius:50%;background:#8a9ba8;margin:4px}.rm-ref-page-view-title{font-size:16px;line-height:24px}</style><!-- stand-ins for Roam's caret and reference group styles -->
 <div class="roam-article"><div class="rm-title-display-container"><h1 class="rm-title-display">Project Alpha</h1></div>

@@ -1,4 +1,4 @@
-# Runs the Real Roam checks (extension/test/real-roam/run.mjs) in a local graph instead of the hosted
+# Runs the Real Roam checks (test/real-roam/run.mjs) in a local graph instead of the hosted
 # test graph: a new one made for the run by going to #/offline/<name>. Needs the test account to have a
 # plan (it is read-only otherwise). Results are in the log and the run's artifact.
 name: Local graph
@@ -34,10 +34,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Build the extension
-        working-directory: extension
         run: |
           npm ci --no-audit --no-fund
           npm run build
@@ -59,7 +58,6 @@ jobs:
           npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright-core@1.63.0
 
       - name: Run the extension in real Roam, in a local graph
-        working-directory: extension
         env:
           ROAM_EMAIL: ${{ secrets.ROAM_EMAIL }}
           ROAM_PASSWORD: ${{ secrets.ROAM_PASSWORD }}

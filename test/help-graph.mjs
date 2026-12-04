@@ -14,7 +14,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 const OUT = path.resolve(process.argv[2] || 'help-graph-out');
 fs.mkdirSync(OUT, { recursive: true });
-const code = fs.readFileSync(new URL('../dist/extension.js', import.meta.url), 'utf8');
+const code = fs.readFileSync(new URL('../extension.js', import.meta.url), 'utf8');
 const checks = [];
 const check = (name, ok, detail = '') => { checks.push({ name, ok: !!ok }); console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : detail); };
 

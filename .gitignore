@@ -1,1 +1,6 @@
 docs/images/debug-*
+node_modules/
+# real Roam run output (test/real-roam/run.mjs)
+/real-roam-out/
+# help graph run output (test/help-graph.mjs)
+/help-graph-out/
