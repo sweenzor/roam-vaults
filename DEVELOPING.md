@@ -13,7 +13,7 @@ as a video. Images must use absolute URLs pinned to a commit.
 npm install
 npm test             # engine and parser tests (Node 22+)
 npm run typecheck
-npm run build        # writes dist/extension.js and copies README.md and CHANGELOG.md into dist/
+npm run build        # writes extension.js (committed)
 npm run test:browser # builds, then runs a headless browser smoke test
 node test/help-graph.mjs out/   # after a build: the section next to Roam's own Linked References
 ```
@@ -26,22 +26,31 @@ sizes, colours and text, with `[[` `]]` shown and hidden, children opened, each 
 link clicks. A Roam release that changes Linked References fails this test: copy what changed.
 
 The Tests workflow (`.github/workflows/tests.yml`) runs the type check, unit tests and smoke test on
-GitHub Actions for every pull request and push to main, and fails if `dist/` is out of date. It runs the
+GitHub Actions for every pull request and push to main, and fails if the committed `extension.js` differs from a fresh build: rebuild and commit it with every change. It runs the
 help graph comparison too and keeps its pictures as the `help-graph` artifact.
 
-`./build.sh` is what Roam Depot runs (see [docs/DEPOT-SUBMISSION.md](../docs/DEPOT-SUBMISSION.md)). It
-does a clean `npm ci`, builds, and copies `dist/extension.js` to `extension.js` in this folder, where the
-Depot looks for it.
+`./build.sh` is what Roam Depot runs (see [docs/DEPOT-SUBMISSION.md](docs/DEPOT-SUBMISSION.md)). It
+does a clean `npm ci` and builds `extension.js` at the repository root, where the Depot looks for it next
+to README.md and CHANGELOG.md.
 
 ## Load it in Roam (developer mode)
 
 1. Run `npm install && npm run build`.
 2. In Roam, open **Settings → Roam Depot** and turn on developer mode from the gear menu.
-3. Under **Developer Extensions**, click the folder icon and choose the `dist` folder.
+3. Under **Developer Extensions**, click the folder icon and choose this repository's folder.
 4. After rebuilding, click the refresh icon next to **Developer Extensions**, or press `Ctrl-D Ctrl-R`.
 
 Local-folder developer extensions don't start by themselves after Roam restarts. Load them again from the
 Roam Depot tab.
+
+Without a checkout, load a pushed build by URL: under **Developer Extensions** click the link icon and enter
+
+```
+https://raw.githubusercontent.com/sweenzor/roam-vaults/main/
+```
+
+Any branch or commit works in place of `main`. Until December 2026 the extension lived in `extension/`, and
+the URL was `…/main/extension/dist`; that path no longer exists on `main`.
 
 ## How it works
 
@@ -104,7 +113,7 @@ Roam Depot tab.
 - CSS classes are prefixed `rv-`, and every DOM node the extension adds carries a data attribute, so
   `onunload` can remove all of them.
 
-The design and measurements are in [docs/FEASIBILITY.md](../docs/FEASIBILITY.md).
+The design and measurements are in [docs/FEASIBILITY.md](docs/FEASIBILITY.md).
 
 ## SQLite index
 
@@ -147,9 +156,9 @@ backlog); its code is in commit 1b8305b.
 
 ## Real Roam run (GitHub Actions)
 
-`.github/workflows/real-roam.yml` runs `test/real-roam/run.mjs` on pull requests that touch `extension/`
+`.github/workflows/real-roam.yml` runs `test/real-roam/run.mjs` on pull requests that change the extension
 and on demand (Actions > Real Roam > Run workflow). It installs Roam's Linux desktop app, starts it under
-Xvfb, signs in to the hosted test graph, loads `dist/` through Roam Depot's developer mode (from a local
+Xvfb, signs in to the hosted test graph, loads the build through Roam Depot's developer mode (from a local
 URL), and drives it over the DevTools protocol with Playwright. It checks the settings tab, a small vault
 on a real page (including a live edit), memory through a 20,000-note vault's first scan and Rescans, and
 that a scan which crashed Roam waits for Rescan. RESULTS.md and PNG screenshots are uploaded as the run's
@@ -171,7 +180,7 @@ graph, adds two small vaults about a garden (and a generated one to catch a scan
 photographs the page section, an unfolded note, the note viewer, a note with a similar name, the counts
 under a page title (turning their switch on for the picture and off again), the settings
 tab and a scan's progress bar, at twice the pixel density. `.github/workflows/screenshots.yml` runs it,
-commits the PNGs to `docs/images` on the branch it ran for, and points the README's image links (and those of its built copy in `dist`) at that
+commits the PNGs to `docs/images` on the branch it ran for, and points the README's image links at that
 commit, since Roam Depot shows the README and needs links pinned to a commit. Run it from Actions >
 Screenshots > Run workflow on the release branch (it refuses the default branch). Its push gets no checks
 of its own, so run it before the last commit of a release. A feature that changes how something looks
@@ -189,7 +198,9 @@ Before every release to Roam Depot:
 4. After the release branch is merged, run Real Roam on `main` (Actions > Real Roam > Run workflow), and
    check that the commit the README's image links are pinned to is on `main`.
 5. Bump `source_commit` in the Roam Depot metadata to that `main` commit and open the Roam Depot pull
-   request (`docs/DEPOT-SUBMISSION.md`).
+   request (`docs/DEPOT-SUBMISSION.md`). The first release after the move to the repository root
+   (December 2026) also removes `"source_subdir": "extension"` from the listing.
+6. Tag that commit `vX.Y.Z`.
 
 ## Profiling (GitHub Actions)
 
@@ -218,7 +229,7 @@ How long a job takes, per build: about 3 minutes at 10,000 notes, 5 at 100,000 a
 million notes is 3.4 GB on disk; the job frees space on the runner first and may run for up to 6 hours).
 
 To run it by hand, as for the run above:
-`DISPLAY=:99 ROAM_EMAIL=… ROAM_PASSWORD=… SIZES=10000 BUILDS=a=/path/to/dist,b=/other/dist node test/real-roam/profile.mjs`.
+`DISPLAY=:99 ROAM_EMAIL=… ROAM_PASSWORD=… SIZES=10000 BUILDS=a=/path/to/checkout,b=/other/checkout node test/real-roam/profile.mjs`.
 `node test/real-roam/genvault.mjs <notes> <folder>` writes just the vault.
 
 ## Memory
@@ -233,9 +244,9 @@ node test/memory-bench.mjs            # 20,000 generated notes; pass a number fo
 DISK=1 node test/memory-bench.mjs     # the same, with the vault in a real folder on disk
 ```
 
-It loads `dist/extension.js` in headless Chromium against a stand-in Roam page and a generated vault, then
+It loads `extension.js` in headless Chromium against a stand-in Roam page and a generated vault, then
 prints the worker heap and each process's private memory after a first index, a start from the cache, some
-browsing, some edits and a rescan. Pass a second argument to measure another build's `dist` folder.
+browsing, some edits and a rescan. Pass a second argument to measure another build's folder.
 
 Without `DISK=1` the vault lives in the browser's private file system. With it, the vault is written to a
 temporary folder and handed to the page the way a dropped folder is, so the handles, the reads and the file

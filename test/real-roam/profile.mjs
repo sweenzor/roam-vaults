@@ -1,7 +1,7 @@
 // Profiles one or more builds of the extension in Roam's real desktop app (Linux, under Xvfb), signed
 // in to a hosted test graph, with generated vaults of the given sizes. Drives Roam like run.mjs does.
 //
-//   DISPLAY=:99 ROAM_EMAIL=… ROAM_PASSWORD=… SIZES=10000,100000 BUILDS=main=/a/dist,pr=/b/dist \
+//   DISPLAY=:99 ROAM_EMAIL=… ROAM_PASSWORD=… SIZES=10000,100000 BUILDS=main=/a,pr=/b \
 //     node test/real-roam/profile.mjs
 //
 // For each size it writes the vault (test/vault-gen.mjs) to disk once, then for each build, in a
@@ -43,14 +43,14 @@ delete process.env.ROAM_EMAIL; delete process.env.ROAM_PASSWORD;
 const GRAPH = process.env.ROAM_GRAPH || 'vault-spike-hosted';
 const OUT = path.resolve(process.env.OUT || 'profile-out');
 const SIZES = (process.env.SIZES || '10000').split(',').map((x) => +x.trim()).filter(Boolean);
-const BUILDS = (process.env.BUILDS || `this=${path.join(import.meta.dirname, '../../dist')}`).split(',').map((x) => {
+const BUILDS = (process.env.BUILDS || `this=${path.join(import.meta.dirname, '../..')}`).split(',').map((x) => {
   const i = x.indexOf('=');
   const label = x.slice(0, i).trim();
   return { label, file: label.replace(/[^\w.-]+/g, '-'), dist: path.resolve(x.slice(i + 1).trim()), commit: '' };
 });
 for (const b of BUILDS) {
   if (!fs.existsSync(path.join(b.dist, 'extension.js'))) throw new Error(`no build in ${b.dist}`);
-  try { b.commit = fs.readFileSync(path.join(b.dist, '..', '.profile-commit'), 'utf8').trim(); } catch { /* not recorded */ }
+  try { b.commit = fs.readFileSync(path.join(b.dist, '.profile-commit'), 'utf8').trim(); } catch { /* not recorded */ }
 }
 const PAGES = +(process.env.PAGES || 20);
 const NEUTRAL_PAGE = 'Vaults profile';

@@ -459,4 +459,4 @@ without running it:
 - Persistent file-system permissions: https://developer.chrome.com/blog/persistent-permissions-for-the-file-system-access-api
 
 **Prototype:** the throwaway prototype these numbers come from has been removed from the repository. Its
-parser, link resolver and matcher grew into [`extension/src/core/`](../extension/src/core).
+parser, link resolver and matcher grew into [`src/core/`](../src/core).

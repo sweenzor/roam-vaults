@@ -19,8 +19,8 @@ import {
 const EMAIL = process.env.ROAM_EMAIL, PASSWORD = process.env.ROAM_PASSWORD;
 delete process.env.ROAM_EMAIL; delete process.env.ROAM_PASSWORD;
 const GRAPH = process.env.ROAM_GRAPH || 'vault-spike-hosted';
-const DIST = path.resolve(process.env.DIST || path.join(import.meta.dirname, '../../dist'));
-const OUT = path.resolve(process.env.OUT || path.join(import.meta.dirname, '../../../docs/images'));
+const DIST = path.resolve(process.env.DIST || path.join(import.meta.dirname, '../..'));
+const OUT = path.resolve(process.env.OUT || path.join(import.meta.dirname, '../../docs/images'));
 const WIDTH = 1280, HEIGHT = 1000;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), 'real-roam-'));
 

@@ -1,7 +1,7 @@
 // Memory benchmark: loads an extension build in headless Chromium against a stand-in Roam page and a
 // generated vault, and prints what the vault costs in the worker heap and in each browser process.
 //
-//   node test/memory-bench.mjs [notes=20000] [dist folder=dist]
+//   node test/memory-bench.mjs [notes=20000] [build folder=repository root]
 //   DISK=1 node test/memory-bench.mjs ...     the vault is a real folder on disk
 //
 // Process numbers are private memory from /proc (Linux only), read without forcing a garbage
@@ -20,7 +20,7 @@ import { genFiles, gen } from './vault-gen.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const N = +(process.argv[2] ?? 20000);
-const dist = path.resolve(process.argv[3] ?? path.join(import.meta.dirname, '../dist'));
+const dist = path.resolve(process.argv[3] ?? path.join(import.meta.dirname, '..'));
 const IDLE = +(process.env.IDLE_MS ?? 60000);
 const DISK = !!process.env.DISK;
 const VAULT = 'Big Vault';

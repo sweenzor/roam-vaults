@@ -1,4 +1,5 @@
-// Builds dist/extension.js for Roam Depot (developer mode: load the dist folder).
+// Builds extension.js at the repository root, next to README.md and CHANGELOG.md. It is committed, so
+// Roam Depot's developer mode can load the repository by URL (see DEVELOPING.md).
 // The indexer worker is bundled first and inlined as a string, then started from a Blob URL.
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
@@ -14,8 +15,7 @@ await esbuild.build({
   ...common,
   entryPoints: ['src/main/index.ts'],
   format: 'esm',
-  outfile: 'dist/extension.js',
+  outfile: 'extension.js',
   define: { WORKER_SOURCE: JSON.stringify(worker.outputFiles[0].text), SQLITE_WASM: JSON.stringify(wasm) },
 });
-for (const f of ['README.md', 'CHANGELOG.md']) fs.copyFileSync(f, `dist/${f}`);
-console.log('built dist/extension.js', fs.statSync('dist/extension.js').size, 'bytes');
+console.log('built extension.js', fs.statSync('extension.js').size, 'bytes');
