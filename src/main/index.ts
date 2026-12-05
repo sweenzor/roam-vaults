@@ -5,7 +5,7 @@ import { deleteNotes } from '../cache-db.ts';
 import { pickVaultFolder, ensurePermission } from './picker.ts';
 import { setScanMark, closeScanMark, unfinishedScans } from './scan-mark.ts';
 import { createSettingsPanel, scanProgress, COUNTS_SETTING, type SettingsVault } from './settings.ts';
-import { ATTR, installStyles, renderPanel, renderCounts, drawnRows, h, type Count, notify, removeToast, openViewer, closeViewer, drawNote, type SectionState, type SectionActions, type Where, type PanelVault, type ViewerActions } from './ui.ts';
+import { ATTR, installStyles, keepStyles, renderPanel, renderCounts, drawnRows, h, type Count, notify, removeToast, openViewer, closeViewer, drawNote, type SectionState, type SectionActions, type Where, type PanelVault, type ViewerActions } from './ui.ts';
 import type { PageResult, Backlink } from '../engine.ts';
 import { followBrackets } from './brackets.ts';
 import { putLine, type LineRead } from '../core/outline.ts';
@@ -506,6 +506,7 @@ function openInRoam(title: string, where: Where): boolean {
 
 let scanning = false, scanAgain = false;
 async function inject() {
+  keepStyles();
   if (!vaults.length) return; // nothing to show, so no work on page changes
   if (scanning) { scanAgain = true; return; } // the page changed mid-scan: look again afterwards
   scanning = true;
@@ -595,7 +596,8 @@ function onunload() {
   URL.revokeObjectURL(workerUrl);
   closeViewer();
   removeToast();
-  document.querySelectorAll(`[${ATTR}]`).forEach((n) => n.remove());
+  // Not the styles: this copy's went with its cleanups, and another copy still loaded needs its own.
+  document.querySelectorAll(`[${ATTR}]:not(style)`).forEach((n) => n.remove());
 }
 
 /** What each vault knows about a page title, straight from its worker. No UI: exported from the

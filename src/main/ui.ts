@@ -55,12 +55,21 @@ const STYLES = `
 .bp3-dark .rv-sec-head strong{color:#5c7080}
 `;
 
+let styleEl: HTMLStyleElement | null = null;
+
 export function installStyles(): () => void {
-  const el = document.createElement('style');
+  const el = styleEl = document.createElement('style');
   el.setAttribute(ATTR, 'style');
   el.textContent = STYLES;
   document.head.append(el);
-  return () => el.remove();
+  return () => { el.remove(); if (styleEl === el) styleEl = null; };
+}
+
+/** Puts this copy's styles back if something took them out while it is loaded: another copy of the
+ *  extension unloading (Roam Depot's next to a developer one, or the copy Roam replaces on a reload)
+ *  once removed them, and the header fell apart. */
+export function keepStyles() {
+  if (styleEl && !styleEl.isConnected) document.head.append(styleEl);
 }
 
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, any> = {}, ...kids: (Node | string | null | undefined | false)[]): HTMLElementTagNameMap[K] {

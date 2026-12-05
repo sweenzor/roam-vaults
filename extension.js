@@ -1096,12 +1096,19 @@ var STYLES = `
 .rv-settings .bp3-progress-bar{margin:5px 0 3px}
 .bp3-dark .rv-sec-head strong{color:#5c7080}
 `;
+var styleEl = null;
 function installStyles() {
-  const el2 = document.createElement("style");
+  const el2 = styleEl = document.createElement("style");
   el2.setAttribute(ATTR, "style");
   el2.textContent = STYLES;
   document.head.append(el2);
-  return () => el2.remove();
+  return () => {
+    el2.remove();
+    if (styleEl === el2) styleEl = null;
+  };
+}
+function keepStyles() {
+  if (styleEl && !styleEl.isConnected) document.head.append(styleEl);
 }
 function h(tag2, props = {}, ...kids) {
   const el2 = document.createElement(tag2);
@@ -2834,6 +2841,7 @@ function openInRoam(title, where) {
 var scanning = false;
 var scanAgain = false;
 async function inject() {
+  keepStyles();
   if (!vaults.length) return;
   if (scanning) {
     scanAgain = true;
@@ -2936,7 +2944,7 @@ function onunload() {
   URL.revokeObjectURL(workerUrl);
   closeViewer();
   removeToast();
-  document.querySelectorAll(`[${ATTR}]`).forEach((n) => n.remove());
+  document.querySelectorAll(`[${ATTR}]:not(style)`).forEach((n) => n.remove());
 }
 async function query(title) {
   return Promise.all(vaults.map((v) => v.call("query", { title }).catch(() => null)));
