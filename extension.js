@@ -1096,12 +1096,19 @@ var STYLES = `
 .rv-settings .bp3-progress-bar{margin:5px 0 3px}
 .bp3-dark .rv-sec-head strong{color:#5c7080}
 `;
+var styleEl = null;
 function installStyles() {
-  const el2 = document.createElement("style");
+  const el2 = styleEl = document.createElement("style");
   el2.setAttribute(ATTR, "style");
   el2.textContent = STYLES;
   document.head.append(el2);
-  return () => el2.remove();
+  return () => {
+    el2.remove();
+    if (styleEl === el2) styleEl = null;
+  };
+}
+function keepStyles() {
+  if (styleEl && !styleEl.isConnected) document.head.append(styleEl);
 }
 function h(tag2, props = {}, ...kids) {
   const el2 = document.createElement(tag2);
@@ -2693,6 +2700,7 @@ function showNote(v, path, line) {
   try {
     history.pushState({ rvNote: args }, "", location.href);
     opening++;
+    claimNote();
     main.openComponent(NOTE, args);
     return true;
   } catch {
@@ -2735,6 +2743,7 @@ async function onPop(e) {
   }
   if (mine !== opening) return;
   try {
+    claimNote();
     window.roamAlphaAPI.ui.mainWindow.openComponent(NOTE, { ...args, n: ++shown });
   } catch {
   }
@@ -2792,6 +2801,13 @@ function watchNavigation() {
     }
   };
 }
+var COPIES = "__roamVaultsNoteCopies";
+function claimNote() {
+  try {
+    window.roamAlphaAPI.ui.mainWindow.registerComponent(NOTE, NoteView);
+  } catch {
+  }
+}
 function registerNote() {
   const main = window.roamAlphaAPI?.ui?.mainWindow;
   if (typeof main?.registerComponent !== "function" || !window.React) return () => {
@@ -2802,6 +2818,8 @@ function registerNote() {
     return () => {
     };
   }
+  const w = window;
+  w[COPIES] = (w[COPIES] ?? 0) + 1;
   noteRegistered = true;
   window.addEventListener("popstate", onPop);
   const unwatch = watchNavigation();
@@ -2810,9 +2828,11 @@ function registerNote() {
     opening++;
     unwatch();
     window.removeEventListener("popstate", onPop);
+    w[COPIES] = Math.max(0, (w[COPIES] ?? 1) - 1);
+    if (w[COPIES]) return;
     closeNote().then(() => {
       try {
-        main.unregisterComponent(NOTE);
+        if (!w[COPIES]) main.unregisterComponent(NOTE);
       } catch {
       }
     });
@@ -2834,6 +2854,7 @@ function openInRoam(title, where) {
 var scanning = false;
 var scanAgain = false;
 async function inject() {
+  keepStyles();
   if (!vaults.length) return;
   if (scanning) {
     scanAgain = true;
@@ -2936,7 +2957,7 @@ function onunload() {
   URL.revokeObjectURL(workerUrl);
   closeViewer();
   removeToast();
-  document.querySelectorAll(`[${ATTR}]`).forEach((n) => n.remove());
+  document.querySelectorAll(`[${ATTR}]:not(style)`).forEach((n) => n.remove());
 }
 async function query(title) {
   return Promise.all(vaults.map((v) => v.call("query", { title }).catch(() => null)));

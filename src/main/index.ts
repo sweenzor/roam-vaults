@@ -5,7 +5,7 @@ import { deleteNotes } from '../cache-db.ts';
 import { pickVaultFolder, ensurePermission } from './picker.ts';
 import { setScanMark, closeScanMark, unfinishedScans } from './scan-mark.ts';
 import { createSettingsPanel, scanProgress, COUNTS_SETTING, type SettingsVault } from './settings.ts';
-import { ATTR, installStyles, renderPanel, renderCounts, drawnRows, h, type Count, notify, removeToast, openViewer, closeViewer, drawNote, type SectionState, type SectionActions, type Where, type PanelVault, type ViewerActions } from './ui.ts';
+import { ATTR, installStyles, keepStyles, renderPanel, renderCounts, drawnRows, h, type Count, notify, removeToast, openViewer, closeViewer, drawNote, type SectionState, type SectionActions, type Where, type PanelVault, type ViewerActions } from './ui.ts';
 import type { PageResult, Backlink } from '../engine.ts';
 import { followBrackets } from './brackets.ts';
 import { putLine, type LineRead } from '../core/outline.ts';
@@ -391,6 +391,7 @@ function showNote(v: Vault, path: string, line?: number): boolean {
   try {
     history.pushState({ rvNote: args }, '', location.href);
     opening++;
+    claimNote();
     main.openComponent(NOTE, args);
     return true;
   } catch { return false; }
@@ -426,7 +427,7 @@ async function onPop(e: PopStateEvent) {
     await new Promise((r) => setTimeout(r, 16));
   }
   if (mine !== opening) return; // the window went on elsewhere meanwhile
-  try { window.roamAlphaAPI.ui.mainWindow.openComponent(NOTE, { ...args, n: ++shown }); } catch { /* Roam shows what it has */ }
+  try { claimNote(); window.roamAlphaAPI.ui.mainWindow.openComponent(NOTE, { ...args, n: ++shown }); } catch { /* Roam shows what it has */ }
 }
 
 /* Roam keeps a component it draws in its main window until it goes somewhere else, and going to
@@ -478,10 +479,21 @@ function watchNavigation(): () => void {
     for (const [k, g] of own) if (main[k] === g) { try { main[k] = was.get(k); } catch { /* gone with Roam */ } }
   };
 }
+/** Copies of the extension loaded now that registered the note's component: Roam knows it by its
+ *  name only, so a copy unloading (Roam Depot's next to a developer one, or the copy Roam replaces on
+ *  a reload) leaves it registered while another copy still is. */
+const COPIES = '__roamVaultsNoteCopies';
+/** Registers this copy's note view again before it opens a note: the one Roam draws is then this
+ *  copy's, and an older copy that unregistered the name on its unload can't leave notes unopenable. */
+function claimNote() {
+  try { window.roamAlphaAPI.ui.mainWindow.registerComponent(NOTE, NoteView); } catch { /* Roam has the one it has */ }
+}
 function registerNote(): () => void {
   const main = window.roamAlphaAPI?.ui?.mainWindow;
   if (typeof main?.registerComponent !== 'function' || !(window as any).React) return () => {};
   try { main.registerComponent(NOTE, NoteView); } catch { return () => {}; }
+  const w = window as any;
+  w[COPIES] = (w[COPIES] ?? 0) + 1;
   noteRegistered = true;
   window.addEventListener('popstate', onPop);
   const unwatch = watchNavigation();
@@ -490,7 +502,9 @@ function registerNote(): () => void {
     opening++;
     unwatch();
     window.removeEventListener('popstate', onPop);
-    closeNote().then(() => { try { main.unregisterComponent(NOTE); } catch { /* gone with Roam */ } });
+    w[COPIES] = Math.max(0, (w[COPIES] ?? 1) - 1);
+    if (w[COPIES]) return; // another copy still shows notes with it
+    closeNote().then(() => { try { if (!w[COPIES]) main.unregisterComponent(NOTE); } catch { /* gone with Roam */ } });
   };
 }
 
@@ -506,6 +520,7 @@ function openInRoam(title: string, where: Where): boolean {
 
 let scanning = false, scanAgain = false;
 async function inject() {
+  keepStyles();
   if (!vaults.length) return; // nothing to show, so no work on page changes
   if (scanning) { scanAgain = true; return; } // the page changed mid-scan: look again afterwards
   scanning = true;
@@ -595,7 +610,8 @@ function onunload() {
   URL.revokeObjectURL(workerUrl);
   closeViewer();
   removeToast();
-  document.querySelectorAll(`[${ATTR}]`).forEach((n) => n.remove());
+  // Not the styles: this copy's went with its cleanups, and another copy still loaded needs its own.
+  document.querySelectorAll(`[${ATTR}]:not(style)`).forEach((n) => n.remove());
 }
 
 /** What each vault knows about a page title, straight from its worker. No UI: exported from the

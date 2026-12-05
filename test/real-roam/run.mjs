@@ -133,6 +133,27 @@ async function countsMatchRoam(title, vaultLabel = null) {
   }
 }
 
+/** Checks the panel's header against Linked References' on the open page: title, search icon and
+ *  filter centred on one line, icons to the right of the title, the closed search box as wide as
+ *  Roam's, the title in Roam's colour. Takes a picture of both. */
+async function headerLikeRoam(name, picture) {
+  await sleep(800);
+  const hs = await evalIn(() => ['.roam-article .rm-reference-container', '.roam-article .rv-panel'].map((root) => {
+    const c = document.querySelector(root), r = (el) => el?.getBoundingClientRect();
+    const title = r(c?.querySelector('strong')), icon = r(c?.querySelector('.rm-mentions-search__search-icon')), box = r(c?.querySelector('.rm-mentions-search')), filter = r(c?.querySelector('.bp3-icon-filter'));
+    if (!title || !icon || !box || !filter) return null;
+    const mid = (x) => Math.round(x.top + x.height / 2);
+    return { title: mid(title), icon: mid(icon), filter: mid(filter), boxW: Math.round(box.width), color: getComputedStyle(c.querySelector('strong')).color, right: icon.left > title.right && filter.left > icon.left };
+  }));
+  const [linked, ours] = hs;
+  const oneLine = (x) => x && x.right && Math.abs(x.icon - x.title) <= 3 && Math.abs(x.filter - x.title) <= 3;
+  const same = !!linked && !!ours && (oneLine(linked) && Math.abs(linked.boxW - ours.boxW) <= 1 && linked.color === ours.color);
+  check(name, oneLine(ours) && same, JSON.stringify(hs));
+  await roam.page.locator('.roam-article .rv-panel').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {});
+  await sleep(300);
+  await shot(picture);
+}
+
 async function main() {
   if (!fs.existsSync(path.join(DIST, 'extension.js'))) throw new Error(`no build in ${DIST}: run npm run build first`);
   // vaults first, so writing them doesn't disturb the memory numbers
@@ -192,6 +213,32 @@ async function main() {
     const refs = document.querySelector('.roam-article .rm-reference-main'), panel = document.querySelector('.roam-article .rv-panel');
     return !!refs && !!panel && !!(refs.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING);
   }));
+  // The header, as Linked References has it: title, search icon and filter on one line, the search
+  // closed to its icon. Also after another copy of the extension unloads (Roam Depot's next to the
+  // developer one, or the copy Roam replaces on a reload): that once took this copy's styles along.
+  // one block of the graph linking the page, so it has Linked References to compare with
+  await evalIn(async (t) => {
+    const api = window.roamAlphaAPI, title = 'Vaults CI header';
+    if (api.data.q('[:find ?b . :in $ ?s :where [?b :block/string ?s]]', `Links [[${t}]] for the header check`)) return;
+    let uid = api.data.q('[:find ?u . :in $ ?t :where [?p :node/title ?t] [?p :block/uid ?u]]', title);
+    if (!uid) { uid = api.util.generateUID(); await api.data.page.create({ page: { title, uid } }); }
+    await api.data.block.create({ location: { 'parent-uid': uid, order: 0 }, block: { string: `Links [[${t}]] for the header check` } });
+  }, TEST_PAGE);
+  await openPage(FUZZY_PAGE);
+  await openPage(TEST_PAGE);
+  await waitFor('Linked References and the panel', () => evalIn(() => !!document.querySelector('.roam-article .rm-reference-container .rm-mentions-search') && !!document.querySelector('.roam-article .rv-panel .rv-sec-head')), 15000).catch(() => {});
+  await headerLikeRoam('The header is on one line, search and filter to the right of the title, as in Linked References', 'header');
+  await evalIn(async (url) => {
+    const other = (await import(url)).default;
+    // turned off as it starts: its styles are in, and it stops before it opens any vault
+    const loading = other.onload({ extensionAPI: { settings: { panel: { create: () => {} }, get: () => undefined, set: () => {} } } });
+    other.onunload();
+    await loading;
+  }, `http://127.0.0.1:8766/ci/extension.js?copy=${Date.now()}`);
+  await openPage(FUZZY_PAGE);
+  await openPage(TEST_PAGE);
+  await waitFor('the panel back', async () => (await panelText()).includes('External Vault References'), 15000).catch(() => {});
+  await headerLikeRoam('It stays so after another copy of the extension unloads', 'header-after-another-copy-unloads');
   await roam.page.locator('.roam-article .rv-group-caret').first().click().catch(() => {});
   const unfolded = await waitFor('the counterpart note to unfold', () => evalIn(() => document.querySelector('.roam-article .rv-preview')?.innerText.includes('The note for this page')), 5000).catch(() => false);
   check('Unfolding a note shows it inline', unfolded);

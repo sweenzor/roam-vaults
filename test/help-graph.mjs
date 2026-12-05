@@ -166,6 +166,30 @@ await page.waitForTimeout(800);
 const shot = async (name, sel = '.roam-article') => { await page.locator(sel).first().screenshot({ path: path.join(OUT, name) }); };
 await shot('1-both-sections.png');
 
+// ---------- the header: one line, as Linked References has it ----------
+// Title, search icon and filter on one line, the search box closed to its icon, as in Roam's own
+// header, also after a second copy of the extension (Roam Depot's and a developer one, or the copy
+// Roam is replacing on a reload) unloads: an unload once took this copy's styles with it.
+const headerLine = () => page.evaluate(() => ['.roam-article .rm-reference-container', '.roam-article .rv-panel'].map((root) => {
+  const c = document.querySelector(root), r = (el) => el?.getBoundingClientRect();
+  const title = r(c?.querySelector('strong')), icon = r(c?.querySelector('.rm-mentions-search__search-icon')), box = r(c?.querySelector('.rm-mentions-search')), filter = r(c?.querySelector('.bp3-icon-filter'));
+  if (!title || !icon || !box || !filter) return null;
+  const mid = (x) => Math.round(x.top + x.height / 2);
+  return { title: mid(title), icon: mid(icon), filter: mid(filter), boxW: Math.round(box.width), color: getComputedStyle(c.querySelector('strong')).color, right: icon.left > title.right && filter.left > icon.left };
+}));
+const sameHeader = (name, hs) => {
+  const [roam, ours] = hs;
+  const oneLine = (x) => x && x.right && Math.abs(x.icon - x.title) <= 3 && Math.abs(x.filter - x.title) <= 3;
+  check(name, oneLine(roam) && oneLine(ours) && Math.abs(roam.boxW - ours.boxW) <= 1 && roam.color === ours.color, JSON.stringify(hs));
+};
+await open(PAGE);
+await page.waitForSelector('.rv-panel .rm-reference-item');
+await page.waitForTimeout(500);
+sameHeader('the header is on one line, search and filter to the right of the title, as in Linked References', await headerLine());
+await shot('18-header.png', '.roam-article .rv-panel .rv-sec-head');
+// Two copies of the extension (Roam Depot's and a developer one) are checked in Real Roam
+// (test/real-roam/run.mjs): CI's headless browser here closes as a second copy starts and stops.
+
 // ---------- the same reference, drawn by Roam and drawn from the vault ----------
 /** What is measured of each reference: where its parts are inside its grey box, and how they are
  *  drawn; and of each group, where its title row and boxes are. */
@@ -548,6 +572,7 @@ check('a reference-style link is drawn as the link it stands for, its definition
 await page.locator('.rv-note-page [data-rv-target]', { hasText: 'the rye order' }).click();
 await page.waitForFunction(() => document.querySelector('.rv-note-page .rm-title-display')?.textContent === 'Weekly rye order', null, { timeout: 5000 }).catch(() => {});
 check('a link is read from the note\'s folder, and opens the note it names', (await page.locator('.rv-note-page .rm-title-display').innerText()) === 'Weekly rye order');
+
 
 
 check('no errors in the page', !errors.length, errors.join(' | ').slice(0, 500));
