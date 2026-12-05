@@ -86,6 +86,7 @@ const FILES = {
 const browser = await chromium.launch({ env: { ...process.env, LC_ALL: 'C.UTF-8' } });
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 })).newPage();
 const errors = [];
+page.on('crash', () => console.log('[page crashed]'));
 page.on('pageerror', (e) => { errors.push(e.message); console.log('[pageerror]', e.message.slice(0, 300)); });
 await page.route('https://example.com/pictures/crumb.png', (r) => r.fulfill({ contentType: 'image/png', body: picture() }));
 await page.goto('https://roamresearch.com/#/app/help', { waitUntil: 'domcontentloaded' });
@@ -571,14 +572,16 @@ await page.waitForSelector('.rv-panel .rm-reference-item');
 await page.waitForTimeout(500);
 sameHeader('the header is on one line, search and filter to the right of the title, as in Linked References', await headerLine());
 await shot('18-header.png', '.roam-article .rv-panel .rv-sec-head');
-await page.evaluate(async (code) => {
-  const other = (await import(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))).default;
+// served at an address of its own, as Roam Depot serves each extension
+await page.route('https://roamresearch.com/rv-second-copy/extension.js', (r) => r.fulfill({ body: code, contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } }));
+await page.evaluate(async () => {
+  const other = (await import('https://roamresearch.com/rv-second-copy/extension.js')).default;
   // turned off as it starts: its styles are in, and it stops before it opens any vault (two copies
   // on the same vault fight over its database, too much for CI's headless browser)
   const loading = other.onload({ extensionAPI: { settings: { panel: { create: () => {} }, get: () => undefined, set: () => {} } } });
   other.onunload();
   await loading;
-}, code);
+});
 await open('Supplier');
 await open(PAGE);
 await page.waitForSelector('.rv-panel .rm-reference-item');
