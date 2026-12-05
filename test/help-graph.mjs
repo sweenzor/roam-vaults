@@ -585,6 +585,9 @@ await page.waitForSelector('.rv-panel .rm-reference-item');
 await page.waitForTimeout(800);
 sameHeader('it stays so after another copy of the extension unloads', await headerLine());
 await shot('19-header-after-another-copy-unloads.png', '.roam-article .rv-panel .rv-sec-head');
+// Roam knows the note's view by its name: the other copy's unload must not take it away
+await page.locator('.roam-article .rv-panel .rm-reference-item', { hasText: 'trial bake' }).locator('.rm-bullet').first().click();
+check('a bullet still opens its note in the main window', await page.waitForSelector('.rv-note-page .roam-block-container', { timeout: 5000 }).then(() => true, () => false));
 
 check('no errors in the page', !errors.length, errors.join(' | ').slice(0, 500));
 const failed = checks.filter((c) => !c.ok);

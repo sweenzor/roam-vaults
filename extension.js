@@ -2700,6 +2700,7 @@ function showNote(v, path, line) {
   try {
     history.pushState({ rvNote: args }, "", location.href);
     opening++;
+    claimNote();
     main.openComponent(NOTE, args);
     return true;
   } catch {
@@ -2742,6 +2743,7 @@ async function onPop(e) {
   }
   if (mine !== opening) return;
   try {
+    claimNote();
     window.roamAlphaAPI.ui.mainWindow.openComponent(NOTE, { ...args, n: ++shown });
   } catch {
   }
@@ -2799,6 +2801,13 @@ function watchNavigation() {
     }
   };
 }
+var COPIES = "__roamVaultsNoteCopies";
+function claimNote() {
+  try {
+    window.roamAlphaAPI.ui.mainWindow.registerComponent(NOTE, NoteView);
+  } catch {
+  }
+}
 function registerNote() {
   const main = window.roamAlphaAPI?.ui?.mainWindow;
   if (typeof main?.registerComponent !== "function" || !window.React) return () => {
@@ -2809,6 +2818,8 @@ function registerNote() {
     return () => {
     };
   }
+  const w = window;
+  w[COPIES] = (w[COPIES] ?? 0) + 1;
   noteRegistered = true;
   window.addEventListener("popstate", onPop);
   const unwatch = watchNavigation();
@@ -2817,9 +2828,11 @@ function registerNote() {
     opening++;
     unwatch();
     window.removeEventListener("popstate", onPop);
+    w[COPIES] = Math.max(0, (w[COPIES] ?? 1) - 1);
+    if (w[COPIES]) return;
     closeNote().then(() => {
       try {
-        main.unregisterComponent(NOTE);
+        if (!w[COPIES]) main.unregisterComponent(NOTE);
       } catch {
       }
     });

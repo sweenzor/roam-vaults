@@ -391,6 +391,7 @@ function showNote(v: Vault, path: string, line?: number): boolean {
   try {
     history.pushState({ rvNote: args }, '', location.href);
     opening++;
+    claimNote();
     main.openComponent(NOTE, args);
     return true;
   } catch { return false; }
@@ -426,7 +427,7 @@ async function onPop(e: PopStateEvent) {
     await new Promise((r) => setTimeout(r, 16));
   }
   if (mine !== opening) return; // the window went on elsewhere meanwhile
-  try { window.roamAlphaAPI.ui.mainWindow.openComponent(NOTE, { ...args, n: ++shown }); } catch { /* Roam shows what it has */ }
+  try { claimNote(); window.roamAlphaAPI.ui.mainWindow.openComponent(NOTE, { ...args, n: ++shown }); } catch { /* Roam shows what it has */ }
 }
 
 /* Roam keeps a component it draws in its main window until it goes somewhere else, and going to
@@ -478,10 +479,21 @@ function watchNavigation(): () => void {
     for (const [k, g] of own) if (main[k] === g) { try { main[k] = was.get(k); } catch { /* gone with Roam */ } }
   };
 }
+/** Copies of the extension loaded now that registered the note's component: Roam knows it by its
+ *  name only, so a copy unloading (Roam Depot's next to a developer one, or the copy Roam replaces on
+ *  a reload) leaves it registered while another copy still is. */
+const COPIES = '__roamVaultsNoteCopies';
+/** Registers this copy's note view again before it opens a note: the one Roam draws is then this
+ *  copy's, and an older copy that unregistered the name on its unload can't leave notes unopenable. */
+function claimNote() {
+  try { window.roamAlphaAPI.ui.mainWindow.registerComponent(NOTE, NoteView); } catch { /* Roam has the one it has */ }
+}
 function registerNote(): () => void {
   const main = window.roamAlphaAPI?.ui?.mainWindow;
   if (typeof main?.registerComponent !== 'function' || !(window as any).React) return () => {};
   try { main.registerComponent(NOTE, NoteView); } catch { return () => {}; }
+  const w = window as any;
+  w[COPIES] = (w[COPIES] ?? 0) + 1;
   noteRegistered = true;
   window.addEventListener('popstate', onPop);
   const unwatch = watchNavigation();
@@ -490,7 +502,9 @@ function registerNote(): () => void {
     opening++;
     unwatch();
     window.removeEventListener('popstate', onPop);
-    closeNote().then(() => { try { main.unregisterComponent(NOTE); } catch { /* gone with Roam */ } });
+    w[COPIES] = Math.max(0, (w[COPIES] ?? 1) - 1);
+    if (w[COPIES]) return; // another copy still shows notes with it
+    closeNote().then(() => { try { if (!w[COPIES]) main.unregisterComponent(NOTE); } catch { /* gone with Roam */ } });
   };
 }
 

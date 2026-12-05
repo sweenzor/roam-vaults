@@ -6,6 +6,7 @@
   when Vaults is installed twice (from Roam Depot and as a developer extension) and one copy is turned
   off or reloaded. Before, that copy's unload took the other copy's styles with it, and the header fell
   apart into a full-width search bar with the filter on a line of its own.
+  The same unload also stopped the other copy from opening notes in the main window; it no longer does.
 - A note open in the main window no longer gets in the way of going elsewhere. Going to the page or the
   Daily Notes it was opened from, from the left sidebar, a link or another extension's buttons (such as
   Yesterday & Tomorrow's Today), now shows that place; before, nothing happened. Back from a page you
