@@ -89,7 +89,6 @@ const errors = [];
 page.on('crash', () => console.log('[page crashed]'));
 page.on('close', () => console.log('[page closed]'));
 browser.on('disconnected', () => console.log('[browser disconnected]'));
-page.on('framenavigated', (f) => { if (f === page.mainFrame()) console.log('[navigated]', f.url().slice(0, 80)); });
 page.on('pageerror', (e) => { errors.push(e.message); console.log('[pageerror]', e.message.slice(0, 300)); });
 await page.route('https://example.com/pictures/crumb.png', (r) => r.fulfill({ contentType: 'image/png', body: picture() }));
 await page.goto('https://roamresearch.com/#/app/help', { waitUntil: 'domcontentloaded' });
@@ -169,6 +168,51 @@ await page.waitForSelector('.rv-panel .rm-reference-item', { timeout: 30000 });
 await page.waitForTimeout(800);
 const shot = async (name, sel = '.roam-article') => { await page.locator(sel).first().screenshot({ path: path.join(OUT, name) }); };
 await shot('1-both-sections.png');
+
+// ---------- the header: one line, as Linked References has it ----------
+// Title, search icon and filter on one line, the search box closed to its icon, as in Roam's own
+// header, also after a second copy of the extension (Roam Depot's and a developer one, or the copy
+// Roam is replacing on a reload) unloads: an unload once took this copy's styles with it.
+const headerLine = () => page.evaluate(() => ['.roam-article .rm-reference-container', '.roam-article .rv-panel'].map((root) => {
+  const c = document.querySelector(root), r = (el) => el?.getBoundingClientRect();
+  const title = r(c?.querySelector('strong')), icon = r(c?.querySelector('.rm-mentions-search__search-icon')), box = r(c?.querySelector('.rm-mentions-search')), filter = r(c?.querySelector('.bp3-icon-filter'));
+  if (!title || !icon || !box || !filter) return null;
+  const mid = (x) => Math.round(x.top + x.height / 2);
+  return { title: mid(title), icon: mid(icon), filter: mid(filter), boxW: Math.round(box.width), color: getComputedStyle(c.querySelector('strong')).color, right: icon.left > title.right && filter.left > icon.left };
+}));
+const sameHeader = (name, hs) => {
+  const [roam, ours] = hs;
+  const oneLine = (x) => x && x.right && Math.abs(x.icon - x.title) <= 3 && Math.abs(x.filter - x.title) <= 3;
+  check(name, oneLine(roam) && oneLine(ours) && Math.abs(roam.boxW - ours.boxW) <= 1 && roam.color === ours.color, JSON.stringify(hs));
+};
+await open(PAGE);
+await page.waitForSelector('.rv-panel .rm-reference-item');
+await page.waitForTimeout(500);
+sameHeader('the header is on one line, search and filter to the right of the title, as in Linked References', await headerLine());
+await shot('18-header.png', '.roam-article .rv-panel .rv-sec-head');
+// served at an address of its own, as Roam Depot serves each extension
+await page.route('https://roamresearch.com/rv-second-copy/extension.js', (r) => r.fulfill({ body: code, contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } }));
+await page.evaluate(async () => {
+  const other = (await import('https://roamresearch.com/rv-second-copy/extension.js')).default;
+  // turned off as it starts: its styles are in, and it stops before it opens any vault (two copies
+  // on the same vault fight over its database, too much for CI's headless browser)
+  const loading = other.onload({ extensionAPI: { settings: { panel: { create: () => {} }, get: () => undefined, set: () => {} } } });
+  other.onunload();
+  await loading;
+});
+await open('Supplier');
+await open(PAGE);
+await page.waitForSelector('.rv-panel .rm-reference-item');
+await page.waitForTimeout(800);
+sameHeader('it stays so after another copy of the extension unloads', await headerLine());
+await shot('19-header-after-another-copy-unloads.png', '.roam-article .rv-panel .rv-sec-head');
+// Roam knows the note's view by its name: the other copy's unload must not take it away
+await page.locator('.roam-article .rv-panel .rm-reference-item', { hasText: 'trial bake' }).locator('.rm-bullet').first().click();
+check('a bullet still opens its note in the main window', await page.waitForSelector('.rv-note-page .roam-block-container', { timeout: 5000 }).then(() => true, () => false));
+await page.waitForTimeout(500);
+await open(PAGE);
+await page.waitForSelector('.rv-panel .rm-reference-item');
+await page.waitForTimeout(800);
 
 // ---------- the same reference, drawn by Roam and drawn from the vault ----------
 /** What is measured of each reference: where its parts are inside its grey box, and how they are
@@ -554,46 +598,6 @@ await page.waitForFunction(() => document.querySelector('.rv-note-page .rm-title
 check('a link is read from the note\'s folder, and opens the note it names', (await page.locator('.rv-note-page .rm-title-display').innerText()) === 'Weekly rye order');
 
 
-// ---------- the header: one line, as Linked References has it ----------
-// Title, search icon and filter on one line, the search box closed to its icon, as in Roam's own
-// header, also after a second copy of the extension (Roam Depot's and a developer one, or the copy
-// Roam is replacing on a reload) unloads: an unload once took this copy's styles with it.
-const headerLine = () => page.evaluate(() => ['.roam-article .rm-reference-container', '.roam-article .rv-panel'].map((root) => {
-  const c = document.querySelector(root), r = (el) => el?.getBoundingClientRect();
-  const title = r(c?.querySelector('strong')), icon = r(c?.querySelector('.rm-mentions-search__search-icon')), box = r(c?.querySelector('.rm-mentions-search')), filter = r(c?.querySelector('.bp3-icon-filter'));
-  if (!title || !icon || !box || !filter) return null;
-  const mid = (x) => Math.round(x.top + x.height / 2);
-  return { title: mid(title), icon: mid(icon), filter: mid(filter), boxW: Math.round(box.width), color: getComputedStyle(c.querySelector('strong')).color, right: icon.left > title.right && filter.left > icon.left };
-}));
-const sameHeader = (name, hs) => {
-  const [roam, ours] = hs;
-  const oneLine = (x) => x && x.right && Math.abs(x.icon - x.title) <= 3 && Math.abs(x.filter - x.title) <= 3;
-  check(name, oneLine(roam) && oneLine(ours) && Math.abs(roam.boxW - ours.boxW) <= 1 && roam.color === ours.color, JSON.stringify(hs));
-};
-await open(PAGE);
-await page.waitForSelector('.rv-panel .rm-reference-item');
-await page.waitForTimeout(500);
-sameHeader('the header is on one line, search and filter to the right of the title, as in Linked References', await headerLine());
-await shot('18-header.png', '.roam-article .rv-panel .rv-sec-head');
-// served at an address of its own, as Roam Depot serves each extension
-await page.route('https://roamresearch.com/rv-second-copy/extension.js', (r) => r.fulfill({ body: code, contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } }));
-await page.evaluate(async () => {
-  const other = (await import('https://roamresearch.com/rv-second-copy/extension.js')).default;
-  // turned off as it starts: its styles are in, and it stops before it opens any vault (two copies
-  // on the same vault fight over its database, too much for CI's headless browser)
-  const loading = other.onload({ extensionAPI: { settings: { panel: { create: () => {} }, get: () => undefined, set: () => {} } } });
-  other.onunload();
-  await loading;
-});
-await open('Supplier');
-await open(PAGE);
-await page.waitForSelector('.rv-panel .rm-reference-item');
-await page.waitForTimeout(800);
-sameHeader('it stays so after another copy of the extension unloads', await headerLine());
-await shot('19-header-after-another-copy-unloads.png', '.roam-article .rv-panel .rv-sec-head');
-// Roam knows the note's view by its name: the other copy's unload must not take it away
-await page.locator('.roam-article .rv-panel .rm-reference-item', { hasText: 'trial bake' }).locator('.rm-bullet').first().click();
-check('a bullet still opens its note in the main window', await page.waitForSelector('.rv-note-page .roam-block-container', { timeout: 5000 }).then(() => true, () => false));
 
 check('no errors in the page', !errors.length, errors.join(' | ').slice(0, 500));
 const failed = checks.filter((c) => !c.ok);
