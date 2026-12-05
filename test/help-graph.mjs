@@ -87,6 +87,9 @@ const browser = await chromium.launch({ env: { ...process.env, LC_ALL: 'C.UTF-8'
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 })).newPage();
 const errors = [];
 page.on('crash', () => console.log('[page crashed]'));
+page.on('close', () => console.log('[page closed]'));
+browser.on('disconnected', () => console.log('[browser disconnected]'));
+page.on('framenavigated', (f) => { if (f === page.mainFrame()) console.log('[navigated]', f.url().slice(0, 80)); });
 page.on('pageerror', (e) => { errors.push(e.message); console.log('[pageerror]', e.message.slice(0, 300)); });
 await page.route('https://example.com/pictures/crumb.png', (r) => r.fulfill({ contentType: 'image/png', body: picture() }));
 await page.goto('https://roamresearch.com/#/app/help', { waitUntil: 'domcontentloaded' });
