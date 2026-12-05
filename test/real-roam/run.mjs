@@ -230,8 +230,10 @@ async function main() {
   await headerLikeRoam('The header is on one line, search and filter to the right of the title, as in Linked References', 'header');
   await evalIn(async (url) => {
     const other = (await import(url)).default;
-    await other.onload({ extensionAPI: { settings: { panel: { create: () => {} }, get: () => undefined, set: () => {} } } });
+    // turned off as it starts: its styles are in, and it stops before it opens any vault
+    const loading = other.onload({ extensionAPI: { settings: { panel: { create: () => {} }, get: () => undefined, set: () => {} } } });
     other.onunload();
+    await loading;
   }, `http://127.0.0.1:8766/ci/extension.js?copy=${Date.now()}`);
   await openPage(FUZZY_PAGE);
   await openPage(TEST_PAGE);

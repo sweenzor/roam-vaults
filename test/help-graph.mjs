@@ -573,8 +573,11 @@ sameHeader('the header is on one line, search and filter to the right of the tit
 await shot('18-header.png', '.roam-article .rv-panel .rv-sec-head');
 await page.evaluate(async (code) => {
   const other = (await import(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))).default;
-  await other.onload({ extensionAPI: { settings: { panel: { create: () => {} }, get: () => undefined, set: () => {} } } });
+  // turned off as it starts: its styles are in, and it stops before it opens any vault (two copies
+  // on the same vault fight over its database, too much for CI's headless browser)
+  const loading = other.onload({ extensionAPI: { settings: { panel: { create: () => {} }, get: () => undefined, set: () => {} } } });
   other.onunload();
+  await loading;
 }, code);
 await open('Supplier');
 await open(PAGE);
