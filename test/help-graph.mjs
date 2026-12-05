@@ -193,15 +193,17 @@ await shot('18-header.png', '.roam-article .rv-panel .rv-sec-head');
 // served at an address of its own, as Roam Depot serves each extension
 await page.route('https://roamresearch.com/rv-second-copy/extension.js', (r) => r.fulfill({ body: code, contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } }));
 await page.evaluate(async () => {
-  // CI's headless browser went away when a second copy asked for persistent storage (the first had
-  // asked already); Roam's desktop app takes it (Real Roam loads a second copy too)
-  navigator.storage.persist = async () => true;
+  console.log('second copy: importing');
   const other = (await import('https://roamresearch.com/rv-second-copy/extension.js')).default;
+  console.log('second copy: imported');
   // turned off as it starts: its styles are in, and it stops before it opens any vault (two copies
   // on the same vault fight over its database, too much for CI's headless browser)
   const loading = other.onload({ extensionAPI: { settings: { panel: { create: () => {} }, get: () => undefined, set: () => {} } } });
+  console.log('second copy: loading');
   other.onunload();
+  console.log('second copy: unloaded');
   await loading;
+  console.log('second copy: done');
 });
 await open('Supplier');
 await open(PAGE);
